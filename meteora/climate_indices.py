@@ -14,9 +14,12 @@ try:
 except ImportError:
     xr = None
 try:
-    import xclim.indices as xci
+    import xclim.compute as xcc
 except ImportError:
-    xci = None
+    try:
+        import xclim.indices as xcc
+    except ImportError:
+        xcc = None
 
 if TYPE_CHECKING:
     import xarray as xr_type
@@ -53,7 +56,7 @@ _CLIMATE_INDICES_FEATURE = "meteora.climate_indices"
 
 def _require_xclim(feature: str = _CLIMATE_INDICES_FEATURE) -> None:
     require_optional(
-        {"xarray": xr, "xclim": xci},
+        {"xarray": xr, "xclim": xcc},
         extra="xclim",
         feature=feature,
     )
@@ -109,7 +112,7 @@ def _get_col_or_default(col: str | None, default: str) -> str:
 def _get_xclim_default(func_name: str, param_name: str):
     """Fetch a parameter default from an xclim function signature."""
     _require_xclim()
-    func = getattr(xci, func_name, None)
+    func = getattr(xcc, func_name, None)
     if func is None:
         raise ValueError(f"xclim has no function {func_name!r}.")
     param = inspect.signature(func).parameters.get(param_name)
@@ -141,7 +144,13 @@ def _to_xarray_resampled(
     """Convert a column to a resampled, units-aware DataArray."""
     ts_da = _to_xarray(ts_df, variable, unit)
     resampler = ts_da.resample(**{"time": freq})
-    return getattr(resampler, agg)()
+    ts_da = getattr(resampler, agg)()
+    time_index = ts_da.indexes.get("time")
+    if isinstance(time_index, pd.DatetimeIndex) and time_index.tz is not None:
+        # xarray's `infer_freq` (used by xclim) fails on tz-aware DatetimeIndex;
+        # strip tz after resampling so daily boundaries follow the input timezone.
+        ts_da = ts_da.assign_coords(time=time_index.tz_localize(None))
+    return ts_da
 
 
 def _to_pandas(ts_da: DataArrayType) -> pd.DataFrame:
@@ -208,7 +217,7 @@ def cooling_degree_days(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.cooling_degree_days(tas_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.cooling_degree_days(tas_ts_da, thresh=thresh, freq=freq))
 
 
 def heating_degree_days(
@@ -263,7 +272,7 @@ def heating_degree_days(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.heating_degree_days(tas_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.heating_degree_days(tas_ts_da, thresh=thresh, freq=freq))
 
 
 def frost_days(
@@ -318,7 +327,7 @@ def frost_days(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.frost_days(tas_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.frost_days(tas_ts_da, thresh=thresh, freq=freq))
 
 
 def ice_days(
@@ -373,7 +382,7 @@ def ice_days(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.ice_days(tas_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.ice_days(tas_ts_da, thresh=thresh, freq=freq))
 
 
 def heat_index(
@@ -420,7 +429,7 @@ def heat_index(
     hurs_ts_da = _to_xarray(ts_df, relative_humidity_col, relative_humidity_unit)
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.heat_index(tas_ts_da, hurs_ts_da))
+    return _to_pandas(xcc.heat_index(tas_ts_da, hurs_ts_da))
 
 
 def hot_days(
@@ -475,7 +484,7 @@ def hot_days(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.hot_days(ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.hot_days(ts_da, thresh=thresh, freq=freq))
 
 
 def hot_spell_frequency(
@@ -549,7 +558,7 @@ def hot_spell_frequency(
 
     # compute index, transpose to have time as index and station ids as columns
     return _to_pandas(
-        xci.hot_spell_frequency(
+        xcc.hot_spell_frequency(
             ts_da,
             thresh=thresh,
             window=window,
@@ -631,7 +640,7 @@ def hot_spell_total_length(
 
     # compute index, transpose to have time as index and station ids as columns
     return _to_pandas(
-        xci.hot_spell_total_length(
+        xcc.hot_spell_total_length(
             ts_da,
             thresh=thresh,
             window=window,
@@ -712,7 +721,7 @@ def humidex(
         # provided
         hurs_ts_da = _to_xarray(ts_df, relative_humidity_col, relative_humidity_unit)
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.humidex(tas_ts_da, tdps=tdps_ts_da, hurs=hurs_ts_da))
+    return _to_pandas(xcc.humidex(tas_ts_da, tdps=tdps_ts_da, hurs=hurs_ts_da))
 
 
 def daily_temperature_range(
@@ -776,7 +785,7 @@ def daily_temperature_range(
 
     # compute index, transpose to have time as index and station ids as columns
     return _to_pandas(
-        xci.daily_temperature_range(tasmin_ts_da, tasmax_ts_da, freq=freq, op=op)
+        xcc.daily_temperature_range(tasmin_ts_da, tasmax_ts_da, freq=freq, op=op)
     )
 
 
@@ -831,7 +840,7 @@ def prcptot(
         agg="sum",
     )
 
-    return _to_pandas(xci.prcptot(pr_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.prcptot(pr_ts_da, thresh=thresh, freq=freq))
 
 
 def wetdays(
@@ -890,7 +899,7 @@ def wetdays(
         agg="sum",
     )
 
-    return _to_pandas(xci.wetdays(pr_ts_da, thresh=thresh, freq=freq, op=op))
+    return _to_pandas(xcc.wetdays(pr_ts_da, thresh=thresh, freq=freq, op=op))
 
 
 def dry_days(
@@ -949,7 +958,7 @@ def dry_days(
         agg="sum",
     )
 
-    return _to_pandas(xci.dry_days(pr_ts_da, thresh=thresh, freq=freq, op=op))
+    return _to_pandas(xcc.dry_days(pr_ts_da, thresh=thresh, freq=freq, op=op))
 
 
 def max_1day_precipitation_amount(
@@ -998,7 +1007,7 @@ def max_1day_precipitation_amount(
         agg="sum",
     )
 
-    return _to_pandas(xci.max_1day_precipitation_amount(pr_ts_da, freq=freq))
+    return _to_pandas(xcc.max_1day_precipitation_amount(pr_ts_da, freq=freq))
 
 
 def max_n_day_precipitation_amount(
@@ -1053,7 +1062,7 @@ def max_n_day_precipitation_amount(
     )
 
     return _to_pandas(
-        xci.max_n_day_precipitation_amount(pr_ts_da, window=window, freq=freq)
+        xcc.max_n_day_precipitation_amount(pr_ts_da, window=window, freq=freq)
     )
 
 
@@ -1101,7 +1110,7 @@ def sfc_wind_mean(
         agg="mean",
     )
 
-    return _to_pandas(xci.sfcWind_mean(sfcwind_ts_da, freq=freq))
+    return _to_pandas(xcc.sfcWind_mean(sfcwind_ts_da, freq=freq))
 
 
 def sfc_wind_max(
@@ -1148,7 +1157,7 @@ def sfc_wind_max(
         agg="mean",
     )
 
-    return _to_pandas(xci.sfcWind_max(sfcwind_ts_da, freq=freq))
+    return _to_pandas(xcc.sfcWind_max(sfcwind_ts_da, freq=freq))
 
 
 def sfc_wind_min(
@@ -1195,7 +1204,7 @@ def sfc_wind_min(
         agg="mean",
     )
 
-    return _to_pandas(xci.sfcWind_min(sfcwind_ts_da, freq=freq))
+    return _to_pandas(xcc.sfcWind_min(sfcwind_ts_da, freq=freq))
 
 
 def windy_days(
@@ -1247,7 +1256,7 @@ def windy_days(
         agg="mean",
     )
 
-    return _to_pandas(xci.windy_days(sfcwind_ts_da, thresh=thresh, freq=freq))
+    return _to_pandas(xcc.windy_days(sfcwind_ts_da, thresh=thresh, freq=freq))
 
 
 def tn_days_above(
@@ -1307,4 +1316,4 @@ def tn_days_above(
     )
 
     # compute index, transpose to have time as index and station ids as columns
-    return _to_pandas(xci.tn_days_above(ts_da, thresh=thresh, freq=freq, op=op))
+    return _to_pandas(xcc.tn_days_above(ts_da, thresh=thresh, freq=freq, op=op))
