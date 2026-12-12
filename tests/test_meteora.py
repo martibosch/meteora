@@ -18,12 +18,16 @@ import pandas as pd
 import pook
 import pytest
 import xarray as xr
-import xclim.indices as xci
 from pandas.api.types import is_datetime64_any_dtype, is_numeric_dtype
 from shapely import geometry
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
+
+try:
+    import xclim.compute as xci
+except ImportError:
+    import xclim.indices as xci
 
 from meteora import bias_correction, climate_indices, qc, settings, units, utils
 from meteora.clients import (
@@ -684,6 +688,37 @@ class TestUtils(unittest.TestCase):
         pd.testing.assert_frame_equal(
             humidex_c, humidex_wrong_units, rtol=1e-6, atol=1e-6
         )
+
+    def test_climate_indices_tz_aware(self):
+        for tz in ("UTC", "Europe/Zurich"):
+            with self.subTest(tz=tz):
+                # spans the October DST fall-back in Europe/Zurich
+                times = pd.date_range("2024-10-25 00:00", periods=120, freq="h", tz=tz)
+                idx = pd.MultiIndex.from_product(
+                    [["A", "B"], times],
+                    names=[settings.STATIONS_ID_COL, settings.TIME_COL],
+                )
+                df_tz = pd.DataFrame(
+                    {
+                        settings.ECV_TEMPERATURE: np.linspace(20.0, 35.0, len(idx)),
+                        settings.ECV_RELATIVE_HUMIDITY: np.full(len(idx), 60.0),
+                    },
+                    index=idx,
+                )
+                df_tz.attrs["units"] = {
+                    settings.ECV_TEMPERATURE: "degC",
+                    settings.ECV_RELATIVE_HUMIDITY: "%",
+                }
+                hot_days_df = climate_indices.hot_days(
+                    df_tz, thresh="30.0 degC", freq="YS"
+                )
+                self.assertIsInstance(hot_days_df.index, pd.DatetimeIndex)
+                self.assertEqual(list(hot_days_df.columns), ["A", "B"])
+
+                # non-resampled indices preserve timezone awareness
+                heat_index_df = climate_indices.heat_index(df_tz)
+                self.assertIsInstance(heat_index_df.index, pd.DatetimeIndex)
+                self.assertIsNotNone(heat_index_df.index.tz)
 
     @pytest.mark.usefixtures("unload_xclim")
     def test_climate_indices_missing_xclim(self):
