@@ -1,5 +1,5 @@
 ---
-title: 'Meteora: unified access and processing of meteorological station data in Python'
+title: "Meteora: unified access and processing of meteorological station data in Python"
 tags:
   - Python
   - meteorology
@@ -19,24 +19,33 @@ affiliations:
     index: 1
   - name: Federal Office of Meteorology and Climatology MeteoSwiss, Zürich, Switzerland
     index: 2
+reviewers:
+  - github: Zeitsperre
+    given-names: Trevor James
+    surname: Smith
+    orcid: 0000-0001-5393-8359
+  - github: philipohnewein
+    given-names: Philip
+    surname: Ohnewein
+    orcid: 0000-0002-1682-3883
 date: 11 June 2026
 bibliography: paper.bib
 ---
 
 # Summary
 
-Ground-based meteorological station observations are central to research across a wide variety of fields including atmospheric science, hydrology, agriculture and urban climate. Nevertheless, working with these observations in practice can be laborious: data providers, e.g., national weather services, research and agricultural networks, local or regional low-cost sensor (LCS) networks, and crowdsourced citizen weather stations (CWS), usually expose different API or file formats, station-metadata schemas, variable naming, unit conventions and time references. Researchers therefore spend substantial effort writing code to acquire and preprocess data before any analysis can begin.
+Ground-based meteorological station observations are central to research across a wide variety of fields including atmospheric science, hydrology, agriculture and urban climate. Nevertheless, working with these observations in practice can be laborious: data providers, e.g., national weather services, research and agricultural networks, local or regional low-cost sensor (LCS) networks, and crowdsourced citizen weather stations (CWS), usually expose different APIs or file formats, station-metadata schemas, variable naming, unit conventions and time references. Researchers therefore spend substantial effort writing code to acquire and preprocess data before any analysis can begin.
 
 In order to streamline this process, Meteora defines a **common data model** for in-situ station observations and provides an extensible set of provider clients that map heterogeneous sources onto this unified representation. Each provider is implemented as a `BaseClient` subclass exposing the same interface, so that for every supported provider:
 
-- the `stations_gdf` property provides the station metadata as a geopandas geo-data frame [@fleischmann2026geopandas] with point geometries that encode station locations in an explicit coordinate reference system
+- the `stations_gdf` property provides the station metadata as a GeoPandas geo-data frame [@fleischmann2026geopandas] with point geometries that encode station locations in an explicit coordinate reference system
 - the `get_ts_df` method provides the measurements as a timezone-aware pandas time series data frame [@mckinney2010data], whose variables follow a controlled vocabulary based on the surface meteorological Essential Climate Variables (ECVs) defined by the Global Climate Observing System [@bojinski2014concept] and carry explicit physical units through Pint [@grecco2024pint].
 
 These measurements can be obtained in the long- and wide-form data-frame layouts common to statistical and time-series workflows [@wickham2014tidy], and can additionally be assembled into vector data cubes [@pebesma2022vdc] using the xvec package [@fleischmann2024xvec], providing a single data structure that indexes measurements simultaneously in space and time. Because every provider shares this common interface, the same `get_ts_df` call returns the same, analysis-ready structure regardless of the underlying provider, so downstream code can be written once and run seamlessly against any source.
 
 This harmonized data model is the foundation on which Meteora builds **provider-agnostic capabilities**:
 
-- a configurable **quality control (QC) pipeline** of composable *flagging* and *transforming* steps that can be reordered, parameterized or extended with user-defined callables, based on the CWS QC methods of @napoly2018qc and CrowdQC+ [@fenner2021crowdqc] to detect mislocated, unreliable, indoor and radiatively-biased stations;
+- a configurable **quality control (QC) pipeline** of composable _flagging_ and _transforming_ steps that can be reordered, parameterized or extended with user-defined callables, based on the CWS QC methods of @napoly2018qc and CrowdQC+ [@fenner2021crowdqc] to detect mislocated, unreliable, indoor and radiatively-biased stations;
 - **radiation-bias correction** [@bosch2026revisiting] of air temperature measurements, designed for LCS, with corrections specific to each sensor model; and
 - the computation of **climate indices** over station observations with xclim [@bourgault2023xclim] and xarray [@hoyer2017xarray], tools conventionally applied to gridded climate data.
 
@@ -44,15 +53,15 @@ The result is a single, coherent interface that makes it easy to acquire, harmon
 
 # Statement of need
 
-For surface meteorological data, globally harmonized sources can broadly be categorized into two main classes, i.e., gridded products such as the ERA5 reanalysis and global station compilations such as the Global Historical Climatology Network (GHCN). While reanalysis products directly integrate station observations using data assimilation pipelines, they tend to operate at spatial scales too coarse for many applications as well as to smooth away local extremes. Global station compilations, in turn, ingest only the networks exchanged internationally (largely official synoptic and airport/aviation stations, often the same ones the reanalyses assimilate), leaving them too sparse for data-scarce regions [@vandegiesen2014tahmo] and for resolving urban climate [@muller2013sensors; @baklanov2018urban]. Capturing this fine-scale variability requires combining the national, regional and crowdsourced networks those products omit (\autoref{fig:coverage}) — the central motivation behind Meteora.
+For surface meteorological data, globally-harmonized sources can broadly be categorized into two main classes, i.e., gridded products such as the ERA5 reanalysis [@hersbach2020era5] and global station compilations such as the Global Historical Climatology Network (GHCN) [@matthew2012ghcnd]. While reanalysis products directly integrate station observations using data assimilation pipelines, they tend to operate at spatial scales too coarse for many applications as well as to smooth away local extremes. Global station compilations, in turn, ingest only the networks exchanged internationally (largely official synoptic and airport/aviation stations, often the same ones the reanalyses assimilate), leaving them too sparse for data-scarce regions [@vandegiesen2014tahmo] and for resolving urban climate [@muller2013sensors; @baklanov2018urban]. Capturing this fine-scale variability requires combining the national, regional and crowdsourced networks those products omit (\autoref{fig:coverage}) — the central motivation behind Meteora.
 
 ![Station coverage for the Zürich (Switzerland) area from four networks accessible through Meteora: the global GHCN-hourly compilation, the national MeteoSwiss network, the cantonal AWEL network, and the Netatmo citizen weather stations.\label{fig:coverage}](figure.png)
 
-Meteora targets researchers and practitioners who need to access station observations from potentially many heterogeneous sources, harmonize them into a single analysis-ready dataset, and apply common processing and analysis such as quality control, radiation-bias correction or climate-index computation, without writing ad-hoc per-provider code. Example use cases include urban climate modeling, station-density and network-representativeness assessments, comparison of CWS against reference observations, or evaluation of weather-forecast models against in-situ observations, e.g., with stationbench [@stationbench; @molinaro2025ept2].
+Meteora targets researchers and practitioners who need to access station observations from potentially many heterogeneous sources, harmonize them into a single analysis-ready dataset, and apply common processing and analysis such as quality control, radiation-bias correction or climate-index computation, without writing ad-hoc per-provider code. Example use cases include urban climate modeling, station-density and network-representativeness assessments, comparison of CWS against reference observations, or evaluation of weather-forecast models against in-situ observations, e.g., with StationBench [@stationbench; @molinaro2025ept2].
 
 # State of the field
 
-Accessing meteorological station data is fragmented across providers. In some cases, individual networks are served by single-source packages that return data in a provider-specific schema and are often unmaintained. An example of a broader tool is meteostat [@lamprecht2021meteostat], which aggregates a curated set of stations into its own store and lets users openly access a harmonized collection through its API and Python package. However, meteostat covers mainly official networks — omitting the regional and crowdsourced stations that densify local, and especially urban, observations — and exposes no abstraction for users to add providers of their own. On the other hand, wetterdienst [@wetterdienst] fetches and harmonizes directly from several national weather services under one interface, making it the closest analog to Meteora; nevertheless it shares the same limitations as meteostat, i.e., supporting a fixed, built-in provider set covering only official networks. Commercial APIs such as Synoptic (exposed in Python through the SynopticPy package) require a paid subscription and remain provider-mediated. There is consequently no unified, extensible layer that covers official, regional, low-cost and crowdsourced networks, lets users easily add clients for new ones, and turns their heterogeneous observations into a single, standardized, analysis-ready representation.
+Accessing meteorological station data is fragmented across providers. In some cases, individual networks are served by single-source packages that return data in a provider-specific schema and are often unmaintained. An example of a broader tool is Meteostat [@lamprecht2021meteostat], which aggregates a curated set of stations into its own store and lets users openly access a harmonized collection through its API and Python package. However, Meteostat covers mainly official networks — omitting the regional and crowdsourced stations that densify local, and especially urban, observations — and exposes no abstraction for users to add providers of their own. On the other hand, wetterdienst [@wetterdienst] fetches and harmonizes directly from several national weather services under one interface, making it the closest analog to Meteora; nevertheless it shares the same limitations as meteostat, i.e., supporting a fixed, built-in provider set covering only official networks. Commercial APIs such as Synoptic (exposed in Python through the SynopticPy package) require a paid subscription and remain provider-mediated. There is consequently no unified, extensible layer that covers official, regional, low-cost and crowdsourced networks, lets users easily add clients for new ones, and turns their heterogeneous observations into a single, standardized, analysis-ready representation.
 
 This data harmonization transforms observations into a single, analysis-ready format so that the downstream tasks that normally demand ad-hoc preprocessing become straightforward. A notable example is quality control, which is usually done through dedicated packages such as TITAN [@baaserud2020titan], CrowdQC+ [@fenner2021crowdqc] and the MetObs-toolkit [@vergauwen2024metobs], which assume the user already holds harmonized files — Meteora instead couples acquisition and quality control within one interface. Similarly, climate indices can be computed directly on this harmonized output with xclim [@bourgault2023xclim], thus eliminating the need of per-provider preprocessing that such analyses would otherwise require.
 
@@ -79,6 +88,6 @@ Generative AI assistance (Anthropic Claude, models in the Claude 4 family) was u
 
 # Acknowledgements
 
-Meteora builds on the scientific Python ecosystem, in particular pandas [@mckinney2010data], NumPy [@harris2020array], geopandas [@fleischmann2026geopandas], xarray [@hoyer2017xarray], xclim [@bourgault2023xclim], Pint [@grecco2024pint] and Pooch [@uieda2020pooch].
+Meteora builds on the scientific Python ecosystem, in particular Pandas [@mckinney2010data], NumPy [@harris2020array], GeoPandas [@fleischmann2026geopandas], xarray [@hoyer2017xarray], xclim [@bourgault2023xclim], Pint [@grecco2024pint] and Pooch [@uieda2020pooch].
 
 # References
